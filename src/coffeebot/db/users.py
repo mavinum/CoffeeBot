@@ -219,7 +219,7 @@ class UserDB:
 
         logger.debug("Loading single user data form DB")
         if data:
-            return User(*data)
+            return User(*data[:6], balance=float(data[6]))
         return None
 
     def bill(self, user_id: int, category: str, price: float) -> float | None:

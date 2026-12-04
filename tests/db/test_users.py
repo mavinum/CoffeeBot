@@ -1,6 +1,8 @@
 # Copyright (C) 2026 Mavinum
 # SPDX-License-Identifier: GPL-3.0-only
 
+import sqlite3
+from contextlib import closing
 from decimal import ROUND_HALF_UP, Decimal
 from io import StringIO
 from pathlib import Path
@@ -30,6 +32,34 @@ def test_add_and_get_user(add_data: CreateUser, tmp_path: Path) -> None:
 
     assert entry.forename == add_data.forename
     assert entry.surename == add_data.surename
+
+
+def test_get_user_converts_legacy_text_balance_to_float(tmp_path: Path) -> None:
+    """Load a legacy text balance as a float after database migration."""
+    db_path = tmp_path / "legacy-users.db"
+    with closing(sqlite3.connect(db_path)) as connection, connection:
+        connection.execute("""
+            CREATE TABLE coffee_users (
+                id INTEGER PRIMARY KEY,
+                forename TEXT,
+                surename TEXT,
+                chair TEXT,
+                email TEXT,
+                telegram_username TEXT,
+                balance TEXT
+            )
+        """)
+        connection.execute(
+            "INSERT INTO coffee_users VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (1, "First", "Last", "Group", "test@example.com", "12345", "12.34"),
+        )
+
+    with UserDB(db_path) as users:
+        user = users.get_user(1)
+
+    assert user is not None
+    assert user.balance == 12.34
+    assert isinstance(user.balance, float)
 
 
 @pytest.mark.parametrize("price", [2.5, 3.1, 0.3, -1.4, 100.40, -270.0])
