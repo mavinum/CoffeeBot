@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.3] - 2026-12-04
+
+### Fixed
+- Editing users from migrated databases no longer fails when a stored balance is str
+
 ## [1.0.1] - 2026-11-23
 
 ### Fixed
