@@ -58,19 +58,46 @@ class AddUserWidget(QWidget, AddUserWidgetUI):
         self.setupUi(self)
         self.setStyleSheet(WIDGET_STYLE)
         self.email_label.setValidator(EmailValidator())
+        self._validation_attempted = False
 
         self.cancel_button.clicked.connect(self._cancel)
         self.add_user_button.clicked.connect(self._add_user)
+        self.forename_label.textChanged.connect(lambda _: self._update_validation_feedback())
+        self.surename_label.textChanged.connect(lambda _: self._update_validation_feedback())
+        self.email_label.textChanged.connect(lambda _: self._update_validation_feedback())
+        self.consent_check.toggled.connect(lambda _: self._update_validation_feedback())
 
     def _clear(self) -> None:
         """Clear all input filds in the widget."""
+        self._validation_attempted = False
+        self.forename_label.setStyleSheet("")
+        self.surename_label.setStyleSheet("")
+        self.email_label.setStyleSheet("")
+        self.consent_check.setStyleSheet("")
         self.forename_label.clear()
         self.surename_label.clear()
         self.email_label.clear()
         self.group_label.clear()
         self.telegram_label.clear()
-        self.balance_label.clear()
+        self.balance_label.setText("0.00")
         self.consent_check.setChecked(False)
+
+    def _update_validation_feedback(self) -> None:
+        """Mark required inputs that are missing or invalid after a submit attempt."""
+        if not self._validation_attempted:
+            return
+
+        invalid_style = "border: 2px solid rgb(182, 82, 93); border-radius: 2px;"
+        email_valid = bool(self.email_label.text().strip()) and self.email_label.hasAcceptableInput()
+        self.forename_label.setStyleSheet("" if self.forename_label.text().strip() else invalid_style)
+        self.surename_label.setStyleSheet("" if self.surename_label.text().strip() else invalid_style)
+        self.email_label.setStyleSheet("" if email_valid else invalid_style)
+        self.consent_check.setStyleSheet(
+            ""
+            if self.consent_check.isChecked()
+            else "color: rgb(182, 82, 93);"
+            "QCheckBox::indicator { border: 2px solid rgb(182, 82, 93); }"
+        )
 
     def _cancel(self) -> None:
         """Cancel new user registration and return to home screen."""
@@ -79,13 +106,25 @@ class AddUserWidget(QWidget, AddUserWidgetUI):
 
     def _add_user(self) -> None:
         """Save new user data to database and return to home screen."""
+        self._validation_attempted = True
+        self._update_validation_feedback()
+        if not (
+            self.forename_label.text().strip()
+            and self.surename_label.text().strip()
+            and self.email_label.text().strip()
+            and self.email_label.hasAcceptableInput()
+            and self.consent_check.isChecked()
+        ):
+            return
+
+        balance = self.balance_label.text().strip()
         user = CreateUser(
             self.forename_label.text(),
             self.surename_label.text(),
             self.group_label.text(),
             self.email_label.text(),
             self.telegram_label.text(),
-            balance=self.balance_label.text(),
+            balance=float(balance) if balance else 0.0,
         )
 
         self.user_db.add(user)

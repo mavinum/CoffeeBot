@@ -34,8 +34,9 @@ def test_add_and_get_user(add_data: CreateUser, tmp_path: Path) -> None:
     assert entry.surename == add_data.surename
 
 
-def test_get_user_converts_legacy_text_balance_to_float(tmp_path: Path) -> None:
-    """Load a legacy text balance as a float after database migration."""
+@pytest.mark.parametrize(("balance", "expected"), [("12.34", 12.34), ("", 0.0)])
+def test_get_user_converts_legacy_text_balance_to_float(balance: str, expected: float, tmp_path: Path) -> None:
+    """Load legacy text balances as floats after database migration."""
     db_path = tmp_path / "legacy-users.db"
     with closing(sqlite3.connect(db_path)) as connection, connection:
         connection.execute("""
@@ -51,15 +52,30 @@ def test_get_user_converts_legacy_text_balance_to_float(tmp_path: Path) -> None:
         """)
         connection.execute(
             "INSERT INTO coffee_users VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (1, "First", "Last", "Group", "test@example.com", "12345", "12.34"),
+            (1, "First", "Last", "Group", "test@example.com", "12345", balance),
         )
 
     with UserDB(db_path) as users:
         user = users.get_user(1)
+        row = users.get_users()[0]
 
     assert user is not None
-    assert user.balance == 12.34
+    assert user.balance == expected
     assert isinstance(user.balance, float)
+    assert user.telegram_id == 12345
+    assert row[5] == 12345
+    assert row[6] == expected
+    assert isinstance(row[6], float)
+
+
+def test_add_user_stores_blank_balance_as_zero(tmp_path: Path) -> None:
+    """Normalize a blank balance from callers before storing it."""
+    with UserDB(tmp_path / "blank-balance.db") as users:
+        users.add(CreateUser("First", "Last", "Group", "test@example.com", None, ""))  # ty: ignore[arg-type]
+        user = users.get_user(1)
+
+    assert user is not None
+    assert user.balance == 0.0
 
 
 @pytest.mark.parametrize("price", [2.5, 3.1, 0.3, -1.4, 100.40, -270.0])
