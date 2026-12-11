@@ -196,7 +196,7 @@ class UserDB:
         _, cursor = self.require_connection()
         cursor.execute(f"SELECT id, forename, surename, workgroup, email, telegram_id, balance FROM {USERS}")
         logger.debug("Loading user data from DB")
-        return cursor.fetchall()
+        return [(*user[:6], self._balance_as_float(user[6])) for user in cursor.fetchall()]
 
     def get_users_for_export(self) -> list[tuple] | None:
         """Load all user data for export (without telegram_id)."""
@@ -219,7 +219,7 @@ class UserDB:
 
         logger.debug("Loading single user data form DB")
         if data:
-            return User(*data[:6], balance=float(data[6]))
+            return User(*data[:6], balance=self._balance_as_float(data[6]))
         return None
 
     def bill(self, user_id: int, category: str, price: float) -> float | None:
@@ -252,6 +252,7 @@ class UserDB:
 
         conn, cursor = self.require_connection()
         data = asdict(user_data)
+        data["balance"] = self._balance_as_float(data["balance"])
         columns = ", ".join(data.keys())
         values = ", ".join(f":{key}" for key in data)
         query = f"INSERT INTO {USERS} ({columns}) VALUES ({values})"
@@ -365,6 +366,17 @@ class UserDB:
             self._cursor.close()
             self._connect.close()
             logger.info("Closing DB connection")
+
+    @staticmethod
+    def _balance_as_float(value: float | str | None) -> float:
+        """Convert stored or entered balance values, treating blank values as zero."""
+        if value is None:
+            return 0.0
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                return 0.0
+        return float(value)
 
     # endregion
 
