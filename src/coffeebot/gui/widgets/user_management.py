@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 
 from PyQt6 import uic
 from PyQt6.QtCore import QDir, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QMessageBox, QWidget
 
 from coffeebot.db.users import CreateUser
 
@@ -185,6 +185,15 @@ class EditUserWidget(QWidget, EditUserWidgetUI):
     def _delete_user(self) -> None:
         """Delete the current user, then notify the main window."""
         if self.user is None:
+            return
+        confirmation = QMessageBox.question(
+            self,
+            "Confirm User Deletion",
+            "Are you sure you want to delete this user? This action cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmation != QMessageBox.StandardButton.Yes:
             return
         if self.user_db is not None:
             self.user_db.delete(self.user.user_id)
