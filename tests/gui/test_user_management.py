@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pytest
+from PyQt6.QtWidgets import QMessageBox
 
 from coffeebot.db.users import CreateUser, User, UserDB
 from coffeebot.gui.widgets.user_management import AddUserWidget, EditUserWidget
@@ -81,8 +82,18 @@ def test_save_user_accepts_optional_telegram_id(telegram_id: str, expected: int 
     assert user.telegram_id == expected
 
 
-def test_delete_user_removes_user_from_database(tmp_path) -> None:
+def test_delete_user_removes_user_from_database(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Persist deletion before emitting the navigation signal."""
+
+    class _ConfirmedMessageBox:
+        StandardButton = QMessageBox.StandardButton
+
+        @staticmethod
+        def question(*_args) -> QMessageBox.StandardButton:
+            return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr("coffeebot.gui.widgets.user_management.QMessageBox", _ConfirmedMessageBox)
+
     database_path = tmp_path / "users.db"
     deleted: list[bool] = []
     with UserDB(database_path) as database:
