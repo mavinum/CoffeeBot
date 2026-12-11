@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from coffeebot.db.users import CreateUser, User
+from coffeebot.db.users import CreateUser, User, UserDB
 from coffeebot.gui.widgets.user_management import AddUserWidget, EditUserWidget
 
 pytestmark = pytest.mark.usefixtures("qapp")
@@ -81,14 +81,19 @@ def test_save_user_accepts_optional_telegram_id(telegram_id: str, expected: int 
     assert user.telegram_id == expected
 
 
-@pytest.mark.parametrize(("telegram_id", "expected"), [("", None), ("  ", None), ("12345", 12345)])
-def test_delete_user_accepts_optional_telegram_id(telegram_id: str, expected: int | None) -> None:
-    """Delete with an empty Telegram ID without attempting int("")."""
-    widget = EditUserWidget()
-    user = User(1, "First", "Last", "Group", "test@example.com", None, 10.0)
-    widget.set_user(user)
-    widget.telegram_label.setText(telegram_id)
+def test_delete_user_removes_user_from_database(tmp_path) -> None:
+    """Persist deletion before emitting the navigation signal."""
+    database_path = tmp_path / "users.db"
+    deleted: list[bool] = []
+    with UserDB(database_path) as database:
+        database.add(CreateUser("First", "Last", "Group", "test@example.com", None, 10.0))
+        widget = EditUserWidget(db=database)
+        widget.set_user(database.get_user(1))
+        widget.delete_signal.connect(lambda: deleted.append(True))
 
-    widget.delete_button.click()
+        widget.delete_button.click()
 
-    assert user.telegram_id == expected
+        assert deleted == [True]
+
+    with UserDB(database_path) as database:
+        assert database.get_user(1) is None

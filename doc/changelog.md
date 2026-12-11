@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.4] - 2026-12-11
+
+### Fixed
+- Blank user balances now default to zero, and blank balances from existing databases are handled safely.
+- User creation now enforces required names, a valid email address, and consent, highlighting missing or invalid fields.
+- Deleting a user now removes the database record only after confirmation, with No selected by default.
+
 ## [1.0.3] - 2026-12-04
 
 ### Fixed
